@@ -75,6 +75,10 @@ def main():
     # Set the main title based on the problem type from the config file
     st.title(f"{config['arima_problem_type']} Hackathon")
 
+    # Tolerance for lambda comparisons (can be set in secrets/config as lambda_tol)
+    # If not provided, default to 0 (exact match required)
+    lambda_tol = float(config.get("lambda_tol", 0))
+
     # Sidebar Section
     st.sidebar.title("User configuration")
 
@@ -162,8 +166,21 @@ def main():
                     
                     if config["show_correct"]:
                         # Check if col is correct comparing with the solution
-                        if col in solution.columns and str(df_dict[col]) != str(solution.iloc[0][col]):
-                            correct_guess = False
+                        if col in solution.columns:
+                            # Special handling for numeric "lambda" with tolerance
+                            if col == "lambda":
+                                try:
+                                    sol_val = float(str(solution.iloc[0][col]).replace(",", "."))
+                                    guess_val = float(str(df_dict[col]).replace(",", "."))
+                                    if abs(sol_val - guess_val) > lambda_tol:
+                                        correct_guess = False
+                                except Exception:
+                                    # Fallback to strict string equality if parsing fails
+                                    if str(df_dict[col]) != str(solution.iloc[0][col]):
+                                        correct_guess = False
+                            else:
+                                if str(df_dict[col]) != str(solution.iloc[0][col]):
+                                    correct_guess = False
                     
                     if st.session_state[col] == "":
                         entry_empty = True
@@ -236,8 +253,19 @@ def main():
                     if solution.empty:
                         return False
                     for col in st.session_state.results.columns[1:]:
-                        if col in solution.columns and str(row[col]) != str(solution.iloc[0][col]):
-                            return False
+                        if col in solution.columns:
+                            if col == "lambda":
+                                try:
+                                    sol_val = float(str(solution.iloc[0][col]).replace(",", "."))
+                                    row_val = float(str(row[col]).replace(",", "."))
+                                    if abs(sol_val - row_val) > lambda_tol:
+                                        return False
+                                except Exception:
+                                    if str(row[col]) != str(solution.iloc[0][col]):
+                                        return False
+                            else:
+                                if str(row[col]) != str(solution.iloc[0][col]):
+                                    return False
                     return True
 
                 team_results["Correct"] = team_results.apply(check_correct, axis=1)
